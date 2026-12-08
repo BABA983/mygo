@@ -49,6 +49,39 @@ func TestCollapsible(t *testing.T) {
 	}
 }
 
+// A disclosure whose open state remakes the pane around it keeps the
+// keyboard focus where it was, so Space closes it as it opened: a pane
+// made anew for the change, as DynamicOn remakes one, must not take the
+// focus from the control that changed it.
+func TestDynamicKeepsFocusOnDisclosure(t *testing.T) {
+	open := NewSignal(false)
+	rev := NewSignal(0)
+	tt := NewTester(func() {
+		Column().Children(func() {
+			DynamicOn(rev.Get, func(int) {
+				Collapsible("Advanced", open, func() { Text("Inside") })
+			})
+			Watch(open.Get, func(on, _ bool) {
+				if on {
+					rev.Set(rev.Peek() + 1)
+				}
+			})
+		})
+	}, 300, 200)
+	tt.Click("Advanced")
+	if !open.Peek() || !tt.Focused("Advanced") {
+		t.Fatalf("a click: open %v, Advanced focused %v", open.Peek(), tt.Focused("Advanced"))
+	}
+	tt.Key(0, KeySpace)
+	if open.Peek() || tt.HasText("Inside") {
+		t.Fatal("Space did not close the disclosure after the pane was made anew")
+	}
+	tt.Key(0, KeyEnter)
+	if !open.Peek() || !tt.HasText("Inside") || !tt.Focused("Advanced") {
+		t.Fatalf("Enter: open %v, shows %q, Advanced focused %v", open.Peek(), tt.Texts(), tt.Focused("Advanced"))
+	}
+}
+
 func TestAccordion(t *testing.T) {
 	general, privacy, advanced := NewSignal(true), NewSignal(false), NewSignal(false)
 	tt := NewTester(func() {
