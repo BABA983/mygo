@@ -70,6 +70,13 @@ Items have more, for both system and drawn menus:
   preview of what it would do.
 - `Content(f)` draws the item in a drawn menu with elements of your own,
   `f` reading `MenuItemContent.Highlighted` as a signal.
+- `Input(value)` makes the item a one-line text field in a drawn menu,
+  editing `value`: the keys move onto it as onto an item, and the letters
+  typed go into the field. Enter chooses the item, its `OnClick` running
+  with what is typed, as for a custom method in a request's menu. The
+  label names the field for assistive technology, and shows as its
+  placeholder while it is empty. The system's menus show the label as an
+  item, without the field.
 
 `m.EditItems()` adds the editing commands of the text the menu opens
 on, enabled as they can act: the platform's (Cut, Copy, Paste, Select
@@ -135,6 +142,9 @@ the focus until it closes, returning focus to the element that had it.
 - Enter and Space choose the highlighted item; Escape closes the topmost
   submenu then the menu; Tab and a press outside close the menu, with the
   outside press swallowed.
+- An item made a field (`Input`) takes the letters typed while it has the
+  focus: Left and Right move its caret, Up and Down move on to the items,
+  Enter chooses the item, and Escape closes the menu.
 
 A drawn menu shows and goes at once. `m.Style` styles its panel and its
 submenus' over the theme's look: a radius, colors, or motion of its own:

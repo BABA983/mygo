@@ -374,6 +374,77 @@ func TestMenuItemContentWithAnInput(t *testing.T) {
 	}
 }
 
+// TestMenuItemInput: an item can be a text field: the keys move onto it
+// as onto an item, typing edits its value, Enter chooses it with what is
+// typed, Escape closes the menu, and the arrows that edit the text do not
+// move the menu.
+func TestMenuItemInput(t *testing.T) {
+	method := NewSignal("")
+	chosen := ""
+	tt := NewTester(itemsMenu(nil, func(m *Menu) {
+		m.Item("Alpha")
+		m.Item("Omega")
+		m.Item("Method").Input(method).OnClick(func() { chosen = method.Peek() })
+	}), 400, 300)
+	open := func() {
+		t.Helper()
+		tt.RightClickAt(Point{20, 20})
+		tt.Advance(time.Second)
+	}
+	open()
+	// The field is a field to assistive technology, not the item around
+	// one.
+	if _, ok := tt.AccessByRole(RoleTextField, "Method"); !ok {
+		t.Fatalf("no method field in the menu: %q", tt.Texts())
+	}
+	// The keys move onto the field and out of it.
+	tt.Key(0, KeyDown)
+	wantFocus(t, tt, "Alpha")
+	tt.Key(0, KeyDown)
+	wantFocus(t, tt, "Omega")
+	tt.Key(0, KeyDown)
+	wantFocus(t, tt, "Method")
+	tt.Key(0, KeyDown)
+	wantFocus(t, tt, "Alpha")
+	tt.Key(0, KeyUp)
+	wantFocus(t, tt, "Method")
+	// Typing edits the field, and Left and Right its text, not the menu.
+	tt.Type("PURGE")
+	tt.Key(0, KeyLeft)
+	tt.Type("X")
+	if method.Peek() != "PURGXE" || !tt.Focused("Method") {
+		t.Fatalf("typed %q, focus on the field %v", method.Peek(), tt.Focused("Method"))
+	}
+	if n, ok := tt.AccessByRole(RoleTextField, "Method"); !ok || n.Value != "PURGXE" {
+		t.Fatalf("assistive technology reads %+v", n)
+	}
+	// Enter chooses the item with what was typed.
+	tt.Key(0, KeyEnter)
+	if chosen != "PURGXE" || tt.HasText("Alpha") {
+		t.Fatalf("Enter chose %q, menu shows %v", chosen, tt.HasText("Alpha"))
+	}
+	// Escape closes the menu without choosing.
+	method.Set("")
+	chosen = ""
+	open()
+	tt.Key(0, KeyEnd)
+	wantFocus(t, tt, "Method")
+	tt.Type("DELETE")
+	tt.Key(0, KeyEscape)
+	if chosen != "" || tt.HasText("Alpha") || method.Peek() != "DELETE" {
+		t.Fatalf("Escape chose %q, menu shows %v, value %q", chosen, tt.HasText("Alpha"), method.Peek())
+	}
+	// Typing on an item does not go part-way into the field.
+	open()
+	tt.Key(0, KeyDown)
+	tt.Key(0, KeyDown)
+	wantFocus(t, tt, "Omega")
+	tt.Key(0, KeyP)
+	if method.Peek() != "DELETE" || !tt.Focused("Omega") {
+		t.Fatalf("typing on Omega: value %q, focus Omega %v", method.Peek(), tt.Focused("Omega"))
+	}
+}
+
 // TestMenuMaxWidth: a menu of a MaxWidth ends long labels with an
 // ellipsis, keeping the trailing text and the shortcut, and its submenus
 // take its width unless they set their own.

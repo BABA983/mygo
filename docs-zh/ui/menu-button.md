@@ -16,7 +16,7 @@ ui.MenuButton("Sort by", func(m *ui.Menu) {
 
 ## 菜单项
 
-菜单按钮接收与[上下文菜单](context-menu.md#菜单项)相同的 `*ui.Menu` 菜单项：`Item`、`OnClick`、`Checked`、`Radio`、`Disabled`、`Shortcut`、`Subtitle`、`Tooltip`、`Separator`、`Submenu`，以及（用于绘制的菜单）`Danger`、`Trailing` 和 `MaxWidth`。
+菜单按钮接收与[上下文菜单](context-menu.md#菜单项)相同的 `*ui.Menu` 菜单项：`Item`、`OnClick`、`Checked`、`Radio`、`Disabled`、`Shortcut`、`Subtitle`、`Tooltip`、`Separator`、`Submenu`，以及（用于绘制的菜单）`Danger`、`Trailing`、`MaxWidth` 和 `Input`。
 
 ## 任意按钮
 

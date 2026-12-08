@@ -23,7 +23,8 @@ ui.MenuButton("Sort by", func(m *ui.Menu) {
 Menu buttons take the same `*ui.Menu` items as
 [context menus](context-menu.md#items): `Item`, `OnClick`, `Checked`,
 `Radio`, `Disabled`, `Shortcut`, `Subtitle`, `Tooltip`, `Separator`,
-`Submenu`, and (for drawn menus) `Danger`, `Trailing` and `MaxWidth`.
+`Submenu`, and (for drawn menus) `Danger`, `Trailing`, `MaxWidth` and
+`Input`.
 
 ## Any button
 

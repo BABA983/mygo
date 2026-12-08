@@ -71,8 +71,11 @@ type MenuItem struct {
 	icon                               *platform.MenuIcon
 	iconColor                          style.Color
 	content                            func(MenuItemContent)
-	id                                 string
-	onHighlight                        func(on bool)
+	// input is the text of an item drawn as a text field (Input), nil for
+	// one showing its label.
+	input       *Signal[string]
+	id          string
+	onHighlight func(on bool)
 	// command is the editing command the item does (EditItems).
 	command string
 }
@@ -330,6 +333,26 @@ func (it *MenuItem) OnHighlight(fn func(on bool)) *MenuItem {
 // The content is part of the item: a press on it chooses the item.
 func (it *MenuItem) Content(fn func(content MenuItemContent)) *MenuItem {
 	it.content = fn
+	return it
+}
+
+// Input makes the item a one-line text field in the menus drawn in the
+// window, editing value: the keys move onto it as onto an item, and typing
+// goes into the field. Enter chooses the item, running its OnClick after
+// the menu closed, as an item's; Escape and Tab close the menu, and so
+// does a press outside it. Up and Down go back to the items, and Left and
+// Right move the caret.
+//
+// The item's label names the field for assistive technology, and shows in
+// it as a placeholder while it is empty; the value shows in place of the
+// label. The system's menus show the label as an item, without the field.
+//
+//	m.Item("Method").Input(&app.method).OnClick(app.useMethod)
+func (it *MenuItem) Input(value *Signal[string]) *MenuItem {
+	if value == nil {
+		panic("ui: MenuItem.Input takes a non-nil signal")
+	}
+	it.input = value
 	return it
 }
 
@@ -954,6 +977,50 @@ func (dm *drawnMenu) rowsIn() {
 		if dm.m.itemStyled {
 			rowStyle = style.Of(rowStyle, dm.m.itemStyle)
 		}
+		if it.input != nil {
+			// The item is its field: the focus, the pointer and the keys
+			// reach the field itself, and assistive technology reads a
+			// text field, not a menu item around one.
+			field := TextInputBase(it.input)
+			field.Label(it.label)
+			field.Placeholder(it.label)
+			field.FocusRing(false)
+			field.Style(style.Width(style.Fill), rowStyle, style.Dynamic(func() style.Attr {
+				if !sel.Is(i) {
+					return style.Attr{}
+				}
+				// Selected text takes a shade against the highlight's
+				// text color, which shows on its background, and the
+				// caret and placeholder do too.
+				t := c.Theme()
+				selection := style.RGBA(0, 0, 0, 0.2)
+				if relativeLuminance(t.AccentText) < 0.5 {
+					selection = style.RGBA(255, 255, 255, 0.4)
+				}
+				st := style.Of(menuHiStyle(), style.SelectionColor(selection), style.CaretColor(style.Palette.AccentText))
+				if !mutedLegibleOn(t.TextMuted, t.Accent, t.AccentText) {
+					st = style.Of(st, style.PlaceholderColor(style.Palette.AccentText))
+				}
+				return st
+			}))
+			if it.id != "" {
+				field.Key(it.id)
+			}
+			if it.disabled {
+				field.Disabled(true)
+			}
+			if it.tooltip != "" {
+				field.Tooltip(it.tooltip)
+			}
+			field.OnHover(func(in bool) {
+				if in {
+					dm.pointerAt(i)
+				}
+			})
+			field.OnSubmit(func() { dm.activate(i, true) })
+			dm.rows[i] = field.id
+			continue
+		}
 		row := c.add(kindBox).baseStyle(rowStyle).Role(dm.role(it)).Label(it.label)
 		if it.id != "" {
 			row.Key(it.id)
@@ -1366,7 +1433,9 @@ func (dm *drawnMenu) releaseFrom(from Point) func(p Point) {
 		for m := dm; m != nil; m = m.sub {
 			for i, r := range m.rows {
 				if r != 0 && h != 0 && e.within(h, r) {
-					if it := m.m.items[i]; it.sub == nil {
+					// A field is typed in, not chosen by the press that
+					// opened the menu dragging onto it.
+					if it := m.m.items[i]; it.sub == nil && it.input == nil {
 						m.activate(i, false)
 					}
 					return
@@ -1521,7 +1590,10 @@ func (dm *drawnMenu) typeAhead(r rune) {
 	for k := range n {
 		i := (max(from, 0) + k) % n
 		it := dm.m.items[i]
-		if it.reached() && strings.HasPrefix(strings.ToLower(it.label), s) {
+		// A field's label is its name, not letters to type ahead to: a
+		// letter typed on an item goes nowhere rather than part-way into
+		// the field.
+		if it.input == nil && it.reached() && strings.HasPrefix(strings.ToLower(it.label), s) {
 			dm.setHi(i, true)
 			return
 		}
