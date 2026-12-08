@@ -69,7 +69,9 @@ type SortOrder struct {
 // background over a line, its columns parted by short lines at their
 // edges, and rows at least 32 high.
 var (
-	tableStyle     = &lazyStyle{make: func() style.Attr { return style.Overflow(style.Clip) }}
+	tableStyle = &lazyStyle{make: func() style.Attr { return style.Overflow(style.Clip) }}
+	// The header is 32 high unless HeaderHeight sets another height, which
+	// merges over this.
 	tableHeadStyle = &lazyStyle{make: func() style.Attr {
 		return style.Of(style.Height(tableRowHeight), style.NoShrink(true), style.Overflow(style.Clip))
 	}}
@@ -102,8 +104,8 @@ var (
 )
 
 const (
-	// tableRowHeight is the height of the header, and the least of the
-	// rows.
+	// tableRowHeight is the height of the header by default, and the least
+	// of the rows.
 	tableRowHeight = 32
 	// tableFlexMin is the least width of a column sharing the room left.
 	tableFlexMin = 60
@@ -148,7 +150,8 @@ type TableElement[T any, K comparable] struct {
 // Table returns a table of items under a header of columns, a row for
 // each item keyed by key, made only while it shows, as a List's rows are:
 // cell makes the content of an item's column, usually a Text. Rows are 32
-// DIPs high unless RowHeight says otherwise.
+// DIPs high unless RowHeight says otherwise, and the header is 32 DIPs
+// high unless HeaderHeight does.
 //
 // The user resizes a column by dragging the end edge of its header, fits
 // it to its cells with a double click there, and moves it by dragging its
@@ -182,6 +185,7 @@ func Table[T any, K comparable, V ListValue[T]](items V, key func(T) K, columns 
 	e.x(tb.id).access = func(a *platform.AccessNode) { a.ColCount = n }
 	tb.Children(func() {
 		head := c.add(kindBox).baseStyle(tableHeadStyle.get()).Role(RoleRow)
+		t.headEl = head
 		t.head = t.newStrip(head.id, true)
 		for k := range n {
 			j := t.order()[k]
@@ -644,6 +648,14 @@ func (tb *TableElement[T, K]) MenuKeepsSelection() *TableElement[T, K] {
 // when Enter is pressed.
 func (tb *TableElement[T, K]) OnActivate(fn func(item T)) *TableElement[T, K] {
 	tb.Rows.OnActivate(fn)
+	return tb
+}
+
+// HeaderHeight gives the header the height h, 32 by default: a table
+// denser than the default sets one height for its rows (RowHeight) and
+// another for its header. The titles stay in the middle of the header.
+func (tb *TableElement[T, K]) HeaderHeight(h float32) *TableElement[T, K] {
+	tb.t.setHeadHeight(h)
 	return tb
 }
 

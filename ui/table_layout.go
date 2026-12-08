@@ -47,9 +47,13 @@ type tableCore struct {
 	virtCols bool
 	// padY is the padding of the rows' cells above and below.
 	padY float32
-	head *tableStrip
-	list nodeID
-	side *sideScroll
+	// headH is the height of the header (HeaderHeight), 32 by default.
+	headH float32
+	head  *tableStrip
+	// headEl is the header's element, given the height HeaderHeight sets.
+	headEl Element
+	list   nodeID
+	side   *sideScroll
 	// rowsW returns how wide the view of the rows is.
 	rowsW  func() float32
 	strips map[nodeID]*tableStrip
@@ -90,7 +94,7 @@ type tableResize struct {
 }
 
 func newTableCore(c *Context, cols []TableColumn) *tableCore {
-	t := &tableCore{e: c.e, c: c, cols: cols, verSig: NewSignal(0).OwnedWrite(), padY: 6, strips: map[nodeID]*tableStrip{}, ordVer: -1, gVer: -1}
+	t := &tableCore{e: c.e, c: c, cols: cols, verSig: NewSignal(0).OwnedWrite(), padY: 6, headH: tableRowHeight, strips: map[nodeID]*tableStrip{}, ordVer: -1, gVer: -1}
 	for _, col := range cols {
 		t.frozen = t.frozen || col.Frozen
 	}
@@ -288,6 +292,12 @@ func (t *tableCore) setPadY(h float32) {
 	}
 }
 
+// setHeadHeight gives the header the height h.
+func (t *tableCore) setHeadHeight(h float32) {
+	t.headH = h
+	t.headEl.Style(style.Height(h))
+}
+
 // cellStyle returns the style of the cells of column j: the header's, or
 // with the rows' padding.
 func (t *tableCore) cellStyle(j int) [2]style.Attr {
@@ -402,7 +412,7 @@ func (s *tableStrip) ContentSize() (float32, float32) {
 	t.order()
 	h := float32(tableRowHeight)
 	if s.header {
-		return t.leastW, h
+		return t.leastW, t.headH
 	}
 	g := t.geom(max(t.rowsW(), t.leastW))
 	e := t.e

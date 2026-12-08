@@ -176,7 +176,9 @@ ui.Table(files, File.Key, cols, fileCell).SelectMany(chosen).
 
 Rows are `32` DIPs high by default. `RowHeight(h)` sets another fixed height,
 with each cell's content in the middle, as a denser table of a log; `0`
-measures each row to its tallest cell, at least `32`.
+measures each row to its tallest cell, at least `32`. `HeaderHeight(h)` sets
+the height of this table's header, `32` by default, with its titles in the
+middle, so a dense table can pair 24-point rows with a 24-point header.
 
 Chosen and hovered rows are square from edge to edge, as in Finder's list
 view; `RoundRows()` rounds their corners, for a table in a sidebar or a

@@ -353,6 +353,33 @@ func TestTableRowHeight(t *testing.T) {
 	}
 }
 
+// HeaderHeight gives the header a height of its own, its titles in the
+// middle, and the rows start below it.
+func TestTableHeaderHeight(t *testing.T) {
+	cols := []TableColumn{{Title: "Name"}}
+	for _, h := range []float32{24, 44} {
+		tt, tb := tableOf(cols, []string{"a.txt", "b.txt"}, 300, func(tb *TableElement[int, int]) { tb.HeaderHeight(h) })
+		header := head(t, tt, "Name")
+		if header.H != h {
+			t.Fatalf("HeaderHeight(%v): the header is %v high", h, header.H)
+		}
+		title := textBox(tt, "Name")
+		if title.H == 0 {
+			t.Fatalf("HeaderHeight(%v): the title is not on screen", h)
+		}
+		if got, want := title.Y+title.H/2, header.Y+header.H/2; got < want-0.5 || got > want+0.5 {
+			t.Errorf("HeaderHeight(%v): the title's middle is at %v, not the header's %v", h, got, want)
+		}
+		r0, ok := rowBox((*tb).Rows, 0)
+		if !ok {
+			t.Fatalf("HeaderHeight(%v): the first row is not made", h)
+		}
+		if r0.Y < header.Y+header.H {
+			t.Errorf("HeaderHeight(%v): the first row starts at %v, in the header ending at %v", h, r0.Y, header.Y+header.H)
+		}
+	}
+}
+
 // RoundRows rounds the rows' corners.
 func TestTableRoundRows(t *testing.T) {
 	sel := NewSignal(1)
