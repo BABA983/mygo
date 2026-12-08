@@ -82,6 +82,38 @@ func TestDynamicKeepsFocusOnDisclosure(t *testing.T) {
 	}
 }
 
+// The pane remade around a disclosure may leave with an Exit: the focus
+// goes to the disclosure in the pane made anew, not the one leaving,
+// whose siblings count for nothing in where the focus was.
+func TestDynamicKeepsFocusThroughExit(t *testing.T) {
+	open := NewSignal(false)
+	rev := NewSignal(0)
+	leaving := style.Of(Animate(linear), style.Exit(style.Opacity(0)))
+	tt := NewTester(func() {
+		Column().Children(func() {
+			DynamicOn(rev.Get, func(int) {
+				Column().Style(leaving).Children(func() {
+					Collapsible("Advanced", open, func() { Text("Inside") })
+				})
+			})
+			Watch(open.Get, func(bool, bool) { rev.Set(rev.Peek() + 1) })
+		})
+	}, 300, 200)
+	tt.Click("Advanced")
+	if !open.Peek() || !tt.Focused("Advanced") {
+		t.Fatalf("a click: open %v, Advanced focused %v", open.Peek(), tt.Focused("Advanced"))
+	}
+	tt.Key(0, KeySpace)
+	if open.Peek() {
+		t.Fatal("Space did not close the disclosure in the pane made anew")
+	}
+	tt.Advance(time.Second)
+	tt.Key(0, KeyEnter)
+	if !open.Peek() || !tt.Focused("Advanced") {
+		t.Fatalf("Enter: open %v, Advanced focused %v", open.Peek(), tt.Focused("Advanced"))
+	}
+}
+
 func TestAccordion(t *testing.T) {
 	general, privacy, advanced := NewSignal(true), NewSignal(false), NewSignal(false)
 	tt := NewTester(func() {
