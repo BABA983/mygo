@@ -8,8 +8,6 @@ below it, those starting with what was typed first and those containing it
 after. A click on the field, or Up or Down while closed, shows all options.
 Up and Down move among them, Enter or a click chooses one, Escape closes
 the list, and the field shows the choice again when it loses the focus.
-After Escape, Up and Down go on to the app, as a search field's history,
-until the text changes or the field is clicked.
 
 ```go
 font := ui.NewSignal("Georgia")
@@ -58,13 +56,12 @@ should match (what was typed, or `""` while they show for a click or
 Down, which shows them all). The input keeps the focus: typing
 highlights the first option and Up and Down another, which is `Checked`
 for its `Checked` style, and Enter or a click chooses it, which sets `text` to its value and then runs
-its `OnClick`. A value that completes only part of the text, as a query's
-key whose values follow, leaves the options for the text it set showing,
-as typing would, the first highlighted; they close when nothing goes on
-from it. After Escape, Up and Down while the options are closed go on to
-the app, as a search field's history, and a popup with nothing to show
-takes neither; typing or clicking the input shows them again. `Empty`
-makes what the popup shows while it has no
+its `OnClick`. An option that completes only part of the text, as a
+query's key whose values follow, calls `Suggest` in its `OnClick`: the
+options for the text it set show, filtered as if it were typed, the first
+highlighted. While the options are closed, the input's `OnTextKey` hears
+Up and Down before they show them, as a search field going through its
+history; the keys it leaves show the options. `Empty` makes what the popup shows while it has no
 options, which screen readers read out as it shows.
 
 ```go

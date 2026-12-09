@@ -1,11 +1,6 @@
 package ui
 
-import (
-	"strings"
-
-	"github.com/egoist/mygo/internal/reactive"
-	"github.com/egoist/mygo/style"
-)
+import "github.com/egoist/mygo/style"
 
 // ComboboxParts are the parts of a combobox without a look
 // (ComboboxBase): its Input, and its popup of options, which Popup makes
@@ -41,15 +36,6 @@ type ComboboxParts struct {
 	panel nodeID
 	// quiet is the text the combobox set itself, which opens nothing.
 	quiet *string
-	// continuation is the value a choice set whose options go on from
-	// it, as a query's key whose values follow: settle leaves them
-	// showing, or closes them when nothing does.
-	continuation string
-	// dismissed says Escape closed options the user saw: Up and Down
-	// while they are closed go on to the app, as a search field's
-	// history, rather than showing every option again, until the text
-	// changes, the input is clicked, or the focus goes.
-	dismissed bool
 	// For the widgets built on it: chose runs as an option is chosen, in
 	// place of setting the text to it; has reports whether there are
 	// options to show, which the panel shows only then; current is the
@@ -69,12 +55,11 @@ type ComboboxParts struct {
 // focus while the options show: what is typed highlights the first, Up
 // and Down another, Enter or a click chooses it, which sets text to its
 // value and runs its OnClick, and Escape, or the input losing the focus,
-// closes them. A value that completes only part of the text, as a query's
-// key whose values follow, leaves the options for the text it set
-// showing, as typing would, and they close when nothing goes on from it.
-// After Escape, Up and Down while the options are closed go on to the app,
-// as a search field's history, and a popup with nothing to show takes
-// neither; typing or clicking the input shows them again.
+// closes them. An option completing only part of the text, as a query's
+// key whose values follow, shows the options for what comes next with
+// Suggest in its OnClick. While the options are closed, the input's
+// OnTextKey hears Up and Down before they show them, as a search field
+// going through its history.
 //
 //	cb := ui.ComboboxBase(query)
 //	cb.Input.Label("Font").Style(fieldStyle)
@@ -115,7 +100,6 @@ func newCombobox(c *Context, text *Signal[string], in *TextInputElement) *Combob
 	id := in.id
 	// What is typed shows the options.
 	Watch(text.Get, func(v, _ string) {
-		cb.dismissed = false
 		if q := cb.quiet; q != nil {
 			cb.quiet = nil
 			if *q == v {
@@ -214,18 +198,9 @@ func (cb *ComboboxParts) Popup(fn func(panel Element), place ...Placement) {
 		in.controls = []Element{panel}
 		fn(panel)
 		cb.highlight(cb.start)
-		// A choice that leaves more to come shows the options for the
-		// text it set once they are made, after the popup's For has
-		// built them for it, and closes them when nothing goes on.
-		Watch(cb.text.Get, func(string, string) {
-			if cb.continuation != "" {
-				reactive.AfterFlush(cb.settle)
-			}
-		})
 		OnCleanup(func() {
 			cb.panel = 0
 			cb.hi.Set(0)
-			cb.continuation = ""
 			in.controls = nil
 		})
 	})
@@ -234,8 +209,7 @@ func (cb *ComboboxParts) Popup(fn func(panel Element), place ...Placement) {
 // Item returns an option choosing value, which the app styles and fills:
 // Checked while it is highlighted, by the pointer moving onto it or by Up
 // and Down. Choosing it, by a click or Enter, closes the options, sets
-// the text to value, and runs its OnClick; the options for a value that
-// leaves more to type stay, as typing does (ComboboxBase).
+// the text to value, and runs its OnClick.
 func (cb *ComboboxParts) Item(value string) Element {
 	c := here()
 	e := cb.e
@@ -282,50 +256,18 @@ func (cb *ComboboxParts) Empty(fn func()) {
 }
 
 // choose chooses option id: the options close and the text becomes its
-// value, before its OnClick runs. A choice that completes only part of
-// the text, as a query's key whose values follow, leaves the options for
-// what the text has next to choose from, as VS Code's suggestions do.
+// value, before its OnClick runs.
 func (cb *ComboboxParts) choose(id nodeID) {
 	v, ok := cb.items[id]
 	if !ok {
 		return
 	}
-	// The choice adds to the text: the options for what it set follow,
-	// unless the text is the choice.
-	more := cb.chose == nil && v != cb.text.Peek()
 	cb.Close()
 	if cb.chose != nil {
 		cb.chose(v)
 	} else {
 		cb.setText(v)
 	}
-	if more {
-		// As if the text were typed: the options filter by it, and the
-		// first is highlighted for Enter to choose.
-		cb.start = 0
-		if cb.first {
-			cb.start = 1
-		}
-		cb.typed.Set(true)
-		cb.continuation = v
-		cb.open.Set(true)
-	}
-}
-
-// settle closes the options a choice left open when they are none but
-// the choice itself, or nothing that goes on from it.
-func (cb *ComboboxParts) settle() {
-	if cb.continuation == "" {
-		return
-	}
-	v := cb.continuation
-	for _, item := range cb.items {
-		if item != v && strings.HasPrefix(item, v) {
-			cb.continuation = ""
-			return
-		}
-	}
-	cb.Close()
 }
 
 // setText sets the input's text, which opens nothing, the caret at its
@@ -344,7 +286,6 @@ func (cb *ComboboxParts) Open() bool { return cb.open.Get() }
 // SetOpen shows or closes the options: shown so, they are all there to
 // choose from, not filtered by the text (Filtering).
 func (cb *ComboboxParts) SetOpen(on bool) {
-	cb.dismissed = false
 	if on == cb.open.Peek() {
 		return
 	}
@@ -356,12 +297,29 @@ func (cb *ComboboxParts) SetOpen(on bool) {
 	cb.open.Set(true)
 }
 
+// Suggest shows the options for the text, as typing it does: filtered by
+// it (Filter returns it), the first highlighted for Enter. Call it from an
+// option's OnClick for a choice that leaves more to type, as a query's
+// key whose values follow, for the options of what comes next:
+//
+//	cb.Item("status:").OnClick(cb.Suggest)
+func (cb *ComboboxParts) Suggest() {
+	cb.start = 0
+	if cb.first {
+		cb.start = 1
+	}
+	cb.typed.Set(true)
+	if !cb.open.Peek() {
+		cb.open.Set(true)
+	} else {
+		cb.highlight(cb.start)
+	}
+}
+
 // Close closes the options.
 func (cb *ComboboxParts) Close() {
 	cb.start = 0
 	cb.typed.Set(false)
-	cb.continuation = ""
-	cb.dismissed = false
 	cb.open.Set(false)
 }
 
@@ -449,23 +407,21 @@ func (cb *ComboboxParts) key(k KeyEvent) bool {
 		if k.Key == KeyUp {
 			dir = -1
 		}
+		if open && (!cb.shows() || cb.blank()) {
+			// The popup has nothing to show: as closed.
+			cb.Close()
+			open = false
+		}
 		if !open {
-			// Escape closed options the user saw: the key goes on to
-			// the app, as a search field's history, rather than
-			// showing every option again.
-			if cb.dismissed {
-				return false
+			// The app's OnTextKey hears them first, as a search field
+			// going through its history while the options are closed.
+			if cb.Input.ed.appKey(k) {
+				return true
 			}
 			cb.start = dir
 			cb.typed.Set(false)
 			cb.open.Set(true)
 			return true
-		}
-		if !cb.shows() || cb.blank() {
-			// The popup has nothing to show: as closed, the key goes
-			// on to the app, which may move the focus elsewhere.
-			cb.Close()
-			return false
 		}
 		cb.start = 0
 		ids := cb.options()
@@ -501,9 +457,6 @@ func (cb *ComboboxParts) key(k KeyEvent) bool {
 			// with nothing to show (shows, blank).
 			showed := cb.shows() && !cb.blank()
 			cb.Close()
-			// Up and Down then go on to the app, which may move the
-			// focus elsewhere, as a search field's history.
-			cb.dismissed = showed
 			return showed
 		}
 	}
