@@ -2,7 +2,7 @@
 
 <!-- preview combobox 280 -->
 
-`ui.Combobox` 创建一个文本框，在选项中选定一个 `*ui.Signal[string]`：文本框显示当前选择，输入时会筛选下方的选项，以输入内容开头的排在前面，包含它的排在后面。单击文本框，或在关闭时按 Up 或 Down，会显示全部选项。Up 和 Down 在选项之间移动，Enter 或单击选择一项，Escape 关闭列表；文本框失去焦点时，重新显示当前选择。
+`ui.Combobox` 创建一个文本框，在选项中选定一个 `*ui.Signal[string]`：文本框显示当前选择，输入时会筛选下方的选项，以输入内容开头的排在前面，包含它的排在后面。单击文本框，或在关闭时按 Up 或 Down，会显示全部选项。Up 和 Down 在选项之间移动，Enter 或单击选择一项，Escape 关闭列表；按 Escape 后，Up 和 Down 会交给应用，例如搜索框的历史记录，直到文本改变或单击文本框；文本框失去焦点时，重新显示当前选择。
 
 ```go
 font := ui.NewSignal("Georgia")
@@ -29,7 +29,7 @@ ui.Combobox(font, fonts).Placeholder("Choose a font").Label("Font")
 
 ## 无外观
 
-`ui.ComboboxBase(text)` 是无外观的组合框，`Combobox`、[`Autocomplete`](autocomplete.md) 和 [`TokenField`](token-field.md) 都由它构成：一个编辑 `text` 的文本输入（`Input`，可设置样式和命名的 `*ui.TextInputElement`），以及一个由 `Popup` 用 `Item` 构建的选项弹出层。用户输入、单击输入框或按 Down 时显示选项；`Filter` 返回选项应当匹配的内容（键入的文本；因单击或 Down 显示时为 `""`，即显示全部）。焦点留在输入框中：Up 和 Down 高亮一个选项，它此时为 `Checked`，应用其 `Checked` 样式；Enter 或单击选择它，把 `text` 设为它的值，然后运行它的 `OnClick`。`Empty` 构建弹出层没有选项时显示的内容，它出现时屏幕阅读器会读出。
+`ui.ComboboxBase(text)` 是无外观的组合框，`Combobox`、[`Autocomplete`](autocomplete.md) 和 [`TokenField`](token-field.md) 都由它构成：一个编辑 `text` 的文本输入（`Input`，可设置样式和命名的 `*ui.TextInputElement`），以及一个由 `Popup` 用 `Item` 构建的选项弹出层。用户输入、单击输入框或按 Down 时显示选项；`Filter` 返回选项应当匹配的内容（键入的文本；因单击或 Down 显示时为 `""`，即显示全部）。焦点留在输入框中：Up 和 Down 高亮一个选项，它此时为 `Checked`，应用其 `Checked` 样式；Enter 或单击选择它，把 `text` 设为它的值，然后运行它的 `OnClick`。如果这个值只补全了文本的一部分，例如查询的键后面还要跟值，弹出层会继续显示新文本对应的选项，如同刚输入一样，并高亮第一项；没有后续选项时关闭。按 Escape 关闭后，选项关闭时按 Up 或 Down 会交给应用，例如搜索框的历史记录；没有内容可显示的弹出层也不会占用它们；再次输入或单击输入框会重新显示。`Empty` 构建弹出层没有选项时显示的内容，它出现时屏幕阅读器会读出。
 
 ```go
 query := ui.NewSignal("")
