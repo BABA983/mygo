@@ -238,6 +238,9 @@ type nodeExt struct {
 	owner *reactive.Owner
 	// widget is the state of a widget, as a text input's editor.
 	widget any
+	// scope is the selection of a Selectable container whose widget is
+	// another's, as a list's (a plain container's is its widget).
+	scope *selScope
 	// key is the key of a row of a For.
 	key any
 	// dir is the direction given to it (Element.Direction): 0 for that
@@ -1155,6 +1158,18 @@ func (e *engine) setState(id nodeID, states uint8, on bool) {
 
 // style returns the resolved style of id.
 func (e *engine) style(id nodeID) *cstyle { return e.styles.get(e.n(id).rstyle) }
+
+// hides reports whether id hides what is in it: a run of a RichText (a
+// Link, or a RichText inside another) is a hidden node whose words its
+// paragraph shows, so it hides only when the app hid it (Element.Hidden).
+func (e *engine) hides(id nodeID) bool {
+	n := e.n(id)
+	if n.kind == kindRun {
+		x := e.ext[id]
+		return x != nil && x.run != nil && x.run.off
+	}
+	return n.flags&flagHidden != 0
+}
 
 // visible reports whether id and its ancestors are not hidden.
 func (e *engine) shown(id nodeID) bool {
