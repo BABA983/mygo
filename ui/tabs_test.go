@@ -104,3 +104,30 @@ func TestSegmented(t *testing.T) {
 	}
 	_ = fmt.Sprint
 }
+
+// A TabsBase list stretched taller than its tabs (a pane header's scroll
+// strip) centres definite-height tabs across, as Row does, instead of
+// leaving them at its top.
+func TestTabsBaseCentresItemsInTallList(t *testing.T) {
+	sel := NewSignal(0)
+	tt := NewTester(func() {
+		ScrollView().Style(style.Direction(style.Horizontal), style.Width(200), style.Height(32), style.Overflow(style.ScrollX)).Children(func() {
+			tabs := TabsBase(sel)
+			tabs.List.Children(func() {
+				for _, name := range []string{"one", "two"} {
+					tabs.Tab().Label(name).Style(style.Width(50), style.Height(22)).Children(func() {
+						Text(name)
+					})
+				}
+			})
+		})
+	}, 200, 40)
+	tt.Frame()
+	r, ok := tt.Find("one")
+	if !ok {
+		t.Fatalf("no tab one: %q", tt.Texts())
+	}
+	if r.Y != 5 {
+		t.Fatalf("tab at Y=%v in a 32-high list, want centred at 5", r.Y)
+	}
+}

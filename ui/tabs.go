@@ -152,7 +152,10 @@ func newChoiceBase(c *Context, selected *Signal[int], role, itemRole AccessRole)
 	cb := &choiceBase{c: c, selected: selected, sel: NewSelector[int](selected), itemRole: itemRole}
 	// One stop of Tab, on the choice, as WAI-ARIA's tabs and radio
 	// groups are: the arrows move among them.
-	cb.row = c.add(kindBox).baseStyle(style.Direction(style.Horizontal), style.NoShrink(true)).Role(role).FocusGroup(Horizontal | Vertical)
+	// The row centres its items across, as Row does: stretched taller
+	// than the items (in a pane header's scroll strip), definite-height
+	// items sit in its middle, not at its top.
+	cb.row = c.add(kindBox).baseStyle(style.Direction(style.Horizontal), style.Align(style.Center), style.NoShrink(true)).Role(role).FocusGroup(Horizontal | Vertical)
 	e := c.e
 	cb.row.OnKey(func(k KeyEvent) bool {
 		if k.Mods != 0 {
